@@ -1,0 +1,7 @@
+# Application dependencies
+PyQt5
+huggingface-hub
+markdown-it-py
+
+# Packaging dependency (used by build_wildgpt/build_wildgpt.py)
+pyinstaller

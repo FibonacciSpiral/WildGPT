@@ -1,4 +1,9 @@
 {
     "python-envs.pythonProjects": [],
-    "python.envFile": "${workspaceFolder}/.env"
+    "python.envFile": "${workspaceFolder}/.env",
+    "terminal.integrated.sendKeybindingsToShell": false,
+    "terminal.integrated.allowChords": true,
+    "terminal.integrated.commandsToSkipShell": [
+        "workbench.action.chat.open"
+    ]
 }
