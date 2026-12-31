@@ -9,7 +9,7 @@ from queue import Empty
 
 def talk_to_assistant(token, timeout, model, messages, temperature, top_p, max_tokens, result_queue):
     try:
-        client = InferenceClient(token=token, timeout=timeout, provider="featherless-ai")
+        client = InferenceClient(token=token, timeout=timeout) # you can specify your provider here, for example: featherless-ai
 
         _STOP_SEQS = (
             "<|im_end|>",

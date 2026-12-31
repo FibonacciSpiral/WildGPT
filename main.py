@@ -109,6 +109,13 @@ def exception_to_text(exc_type, exc_value, exc_tb) -> str:
 class ExceptionDialog(QDialog):
     def __init__(self, message: str, details: str, parent=None):
         super().__init__(parent)
+        self.setWindowFlags(
+            Qt.Window
+            | Qt.WindowTitleHint
+            | Qt.WindowSystemMenuHint
+            | Qt.WindowMinMaxButtonsHint
+            | Qt.WindowCloseButtonHint
+        )
         self._choice = "continue"
         self.setWindowTitle("Unexpected Error")
         self.setWindowModality(Qt.ApplicationModal)
@@ -239,7 +246,7 @@ def show_exception_dialog(message: str, details: str) -> str:
     """Present a resizable critical error dialog; return 'continue' or 'quit'."""
     parent = QApplication.activeWindow()
     dlg = ExceptionDialog(message, details, parent)
-    dlg.resize(1000, 600)  # nice starting size; user can resize
+    dlg.adjustSize()
     dlg.exec_()
     return dlg.choice
 

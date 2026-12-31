@@ -23,6 +23,13 @@ class PersonalityPickerDialog(QDialog):
 
     def __init__(self, personalities: List[Dict[str, str]], parent: Optional[QWidget] = None):
         super().__init__(parent)
+        self.setWindowFlags(
+            Qt.Window
+            | Qt.WindowTitleHint
+            | Qt.WindowSystemMenuHint
+            | Qt.WindowMinMaxButtonsHint
+            | Qt.WindowCloseButtonHint
+        )
         self.setWindowTitle("Select Personality")
         self.setMinimumSize(850, 600)
         self.setSizeGripEnabled(True)
@@ -129,6 +136,7 @@ class PersonalityPickerDialog(QDialog):
 
         self._restore_prefs()
         self.search.setFocus(Qt.TabFocusReason)
+        self.adjustSize()
 
     def compute_list_width(self, list_widget: QListWidget, padding: int = 24) -> int:
         """Compute ideal width of the QListWidget based on its contents."""

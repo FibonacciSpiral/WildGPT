@@ -11,6 +11,35 @@ from PyQt5.QtWidgets import (
     QSpacerItem, QWidget, QLabel, QSizePolicy
 )
 
+from PyQt5.QtCore import Qt, pyqtSignal
+from PyQt5.QtWidgets import QLineEdit, QDialog
+
+from src.model_picker_dialog import ModelPickerDialog
+
+class ModelSelector(QLineEdit):
+    clicked = pyqtSignal()
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setReadOnly(True)
+        self.setPlaceholderText("Select an inference model...")
+        self.setCursor(Qt.PointingHandCursor)
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.LeftButton:
+            self.clicked.emit()
+        else:
+            super().mousePressEvent(event)
+
+    def keyPressEvent(self, event):
+        if event.key() in (Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space):
+            self.clicked.emit()
+        else:
+            super().keyPressEvent(event)
+
+    def currentText(self):
+        return self.text()
+
 class TopBar(QWidget):
     modelChanged = pyqtSignal(str)
     settingsChanged = pyqtSignal(dict)
@@ -30,31 +59,7 @@ class TopBar(QWidget):
         layout.setVerticalSpacing(8)
 
         # Model selector
-        self.model_combo = QComboBox(self)
-        self.model_combo.setEditable(False)
-        self.model_combo.setInsertPolicy(QComboBox.NoInsert)
-        self.model_combo.addItems([
-            "alpindale/WizardLM-2-8x22B",
-            "zetasepic/Qwen2.5-72B-Instruct-abliterated",
-            "zetasepic/Qwen2.5-72B-Instruct-abliterated-v2",
-            "huihui-ai/Qwen2.5-72B-Instruct-abliterated",
-            "huihui-ai/DeepSeek-R1-Distill-Qwen-32B-abliterated",
-            "failspy/llama-3-70B-Instruct-abliterated",
-            "failspy/Meta-Llama-3-70B-Instruct-abliterated-v3.5",
-            "failspy/Llama-3-70B-Instruct-abliterated-v3",
-            "failspy/Smaug-Llama-3-70B-Instruct-abliterated-v3",
-            "crestf411/L3-70B-daybreak-abliterated-v0.4",
-            "nvidia/Llama3-ChatQA-1.5-70B",
-            "NousResearch/Hermes-2-Theta-Llama-3-70B",
-            "m42-health/Llama3-Med42-70B",
-            "Dogge/llama-3-70B-uncensored",
-            "theo77186/Llama-3-70B-Instruct-norefusal",
-            "KaraKaraWitch/Llama-3.3-MagicalGirl-2",
-            "google/gemma-3-27b-it"
-        ])
-        self.model_combo.setCurrentIndex(0)
-
-        self.model_combo.view().setMouseTracking(True)
+        self.model_selector = ModelSelector(self) 
 
         # Temperature only (Max tokens removed)
         self.temp_spin = QDoubleSpinBox(self)
@@ -72,7 +77,7 @@ class TopBar(QWidget):
 
         # Layout row
         layout.addWidget(QLabel("Model:"), 0, 0)
-        layout.addWidget(self.model_combo, 0, 1)
+        layout.addWidget(self.model_selector, 0, 1)
         layout.addWidget(QLabel("Temperature:"), 0, 2)
         layout.addWidget(self.temp_spin, 0, 3)
         layout.addItem(QSpacerItem(20, 10, QSizePolicy.Expanding, QSizePolicy.Minimum), 0, 4)
@@ -85,12 +90,23 @@ class TopBar(QWidget):
         self._equalize_topbar_buttons()
 
         # Signals
-        self.model_combo.currentTextChanged.connect(self.modelChanged.emit)
+        self.model_selector.clicked.connect(self._open_model_picker)
+        self.model_selector.textChanged.connect(self.modelChanged.emit)
         self.temp_spin.valueChanged.connect(lambda _=None: self._emit_settings())
         self.save_chat_btn.clicked.connect(self.saveChatRequested)
         self.load_chat_btn.clicked.connect(self.loadChatRequested)
         self.pick_persona_btn.clicked.connect(self.pickPersonalityRequested)
         self.create_persona_btn.clicked.connect(self.createPersonalityRequested)
+
+    def _open_model_picker(self) -> None:
+        dialog = ModelPickerDialog(
+            parent=self,
+            current_model=self.model_selector.text(),
+        )
+        if dialog.exec_() == QDialog.Accepted:
+            selected = dialog.get_selected()
+            if selected:
+                self.model_selector.setText(selected)
 
     def _emit_settings(self) -> None:
         self.settingsChanged.emit({"temperature": float(self.temp_spin.value())})
@@ -110,5 +126,5 @@ class TopBar(QWidget):
         self.load_chat_btn.setEnabled(not busy)
         self.pick_persona_btn.setEnabled(not busy)
         self.create_persona_btn.setEnabled(not busy)
-        self.model_combo.setEnabled(not busy)
+        self.model_selector.setEnabled(not busy)
         self.temp_spin.setEnabled(not busy)

@@ -25,6 +25,13 @@ class PersonalityCreatorDialog(QDialog):
 
     def __init__(self, parent=None, personality_dict=None):
         super().__init__(parent)
+        self.setWindowFlags(
+            Qt.Window
+            | Qt.WindowTitleHint
+            | Qt.WindowSystemMenuHint
+            | Qt.WindowMinMaxButtonsHint
+            | Qt.WindowCloseButtonHint
+        )
         self.setWindowTitle("Create New Personality")
         self.setMinimumSize(1700, 1200)
 
@@ -69,6 +76,7 @@ class PersonalityCreatorDialog(QDialog):
         self.copy_to_freeform_btn.clicked.connect(self._populate_freeform_from_form)
 
         self._link_line_edits(self.name_edit, self.freeform_name_edit)
+        self.adjustSize()
 
     # ---------------------------------------------------------------------
     # UI Builders

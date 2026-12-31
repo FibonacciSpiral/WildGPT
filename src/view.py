@@ -36,7 +36,7 @@ class ChatWindow(QMainWindow):
         self._build_ui()
         self.set_theme(ThemeManager.DARK)
         self.current_model = "deepseek-ai/DeepSeek-V3-0324"
-        self.update_model(self.top_bar.model_combo.currentText())
+        self.update_model(self.top_bar.model_selector.currentText())
         self.temperature = float(self.top_bar.temp_spin.value())
 
     def _build_ui(self) -> None:
