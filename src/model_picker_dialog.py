@@ -24,7 +24,6 @@ class ChatModel:
     context: Optional[int]
     tools: bool
     vision: bool
-    reasoning: bool
     fields: dict[str, object]
 
 
@@ -113,7 +112,6 @@ def _parse_featherless_catalog(payload: dict) -> list[ChatModel]:
 
         context = _number(entry.get("context_length"))
         vision = features.get("image_input") is True
-        reasoning = features.get("reasoning") is True
 
         fields = dict(_flatten_fields(entry))
         if "model_class" in fields:
@@ -123,7 +121,6 @@ def _parse_featherless_catalog(payload: dict) -> list[ChatModel]:
             int(context) if context is not None else None,
             features.get("tool_use") is True,
             vision,
-            reasoning,
             fields,
         )
 
@@ -172,7 +169,7 @@ class ModelPickerDialog(QDialog):
             | Qt.WindowCloseButtonHint
         )
         self.setWindowTitle("Select a model")
-        self.resize(960, 600)
+        self.resize(1400, 850)
         self.setMinimumSize(700, 420)
 
         self._current_model = current_model
@@ -230,13 +227,11 @@ class ModelPickerDialog(QDialog):
         filters.addWidget(self.context_spin, 2, 1, 1, 2)
 
         self.vision_check = QCheckBox("Vision", self)
-        self.reasoning_check = QCheckBox("Reasoning", self)
         self.tools_check = QCheckBox("Tool calling", self)
         self.reset_btn = QPushButton("Reset filters", self)
         filters.addWidget(QLabel("Capabilities:", self), 3, 0)
         filters.addWidget(self.vision_check, 3, 1)
-        filters.addWidget(self.reasoning_check, 3, 2)
-        filters.addWidget(self.tools_check, 3, 3)
+        filters.addWidget(self.tools_check, 3, 2)
         filters.addWidget(self.reset_btn, 3, 6)
         layout.addLayout(filters)
 
@@ -289,7 +284,7 @@ class ModelPickerDialog(QDialog):
         self.reset_btn.clicked.connect(self._reset_filters)
         self.search_edit.textChanged.connect(self._apply_filters)
         for check in (self.match_case, self.whole_word, self.wildcards,
-                      self.vision_check, self.reasoning_check, self.tools_check):
+                      self.vision_check, self.tools_check):
             check.toggled.connect(self._apply_filters)
         self.context_spin.valueChanged.connect(self._apply_filters)
         self.table.itemSelectionChanged.connect(self._update_selection)
@@ -377,7 +372,6 @@ class ModelPickerDialog(QDialog):
         self.wildcards.setChecked(True)
         self.context_spin.setValue(0)
         self.vision_check.setChecked(False)
-        self.reasoning_check.setChecked(False)
         self.tools_check.setChecked(False)
         self._sort_column = 0
         self._descending = False
@@ -411,8 +405,6 @@ class ModelPickerDialog(QDialog):
             if not pattern.search(model.id):
                 continue
             if self.vision_check.isChecked() and not model.vision:
-                continue
-            if self.reasoning_check.isChecked() and not model.reasoning:
                 continue
 
             if min_context and (model.context is None or model.context < min_context):

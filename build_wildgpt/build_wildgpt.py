@@ -3,15 +3,16 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+import sys
 import PyInstaller.__main__ as pyim
 
 
-def _datas_arg(src_dir: Path, dst_name: str) -> list[str]:
+def _datas_arg(src_path: Path, dst_name: str) -> list[str]:
     """Create a cross-platform --add-data argument (handles ; on Win, : elsewhere)."""
-    if not src_dir.exists():
+    if not src_path.exists():
         return []
     sep = ";" if os.name == "nt" else ":"
-    return ["--add-data", f"{src_dir}{sep}{dst_name}"]
+    return ["--add-data", f"{src_path}{sep}{dst_name}"]
 
 
 def _pick_entry(root: Path) -> Path:
@@ -57,18 +58,21 @@ def build(
 
     if onefile:
         args.append("--onefile")
-    if noconsole:
+    if noconsole and sys.platform in ("win32", "darwin"):
         args.append("--noconsole")
-    if icon.exists():
+    if sys.platform in ("win32", "darwin") and icon.exists():
         args.append(f"--icon={icon}")
 
     # Only include resources that actually exist
     args += _datas_arg(root / "src" / "icons", "src/icons")
+    for filename in ("bg.jpg", "default_personalities.json", "wildAI.png"):
+        args += _datas_arg(dependencies_dir / filename, "Dependencies")
 
     # Print for sanity, then run
     print("\nPyInstaller args:\n  " + " \\\n  ".join(args) + "\n")
     pyim.run(args)
 
 
-build()
+if __name__ == "__main__":
+    build()
 

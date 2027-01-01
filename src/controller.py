@@ -15,8 +15,25 @@ from src.personality_creator import PersonalityCreatorDialog
 from src.stream_worker import HFChatStreamWorker
 from src.decision_dialog import DecisionDialog
 from src.view import ChatWindow
+from src.resources import resource_path
 
-API_TOKEN = os.environ.get("API_TOKEN")  # optional if you've run `hf auth login`
+def load_env() -> None:
+    if getattr(sys, "frozen", False):
+        env_path = Path(sys.executable).parent / ".env"
+    else:
+        env_path = Path(__file__).resolve().parent.parent / ".env"
+
+    if not env_path.is_file():
+        return
+
+    for line in env_path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+
+        key, value = line.split("=", 1)
+        os.environ.setdefault(key.strip(), value.strip().strip("\"'"))
 
 class Controller(QWidget):
     def __init__(self):
@@ -24,6 +41,9 @@ class Controller(QWidget):
         self.view = ChatWindow()
         self._messages: List[Dict[str, str]] = []      # will need to populate with system prompt first
         self.personalities: List[Dict[str, str]] = []  # list of {"name": str, "content": str}
+
+        load_env()
+        self.API_TOKEN = os.environ.get("API_TOKEN")
 
         base_dir = Path.home() / "Documents"  # or wherever you want
         app_dir = base_dir / "WildGPT"
@@ -157,7 +177,10 @@ class Controller(QWidget):
         if not self.personalities_path.exists():
             # Copy the default personalities.json
             try:
-                shutil.copyfile(Path("./Dependencies/default_personalities.json"), self.personalities_path)
+                shutil.copyfile(
+                    resource_path("Dependencies/default_personalities.json"),
+                    self.personalities_path,
+                )
             except Exception as e:
                 self.view.show_error("File Error", f"Could not create default personalities.json:\n{e}")
                 personalities = None
@@ -347,7 +370,7 @@ class Controller(QWidget):
         # create worker with current history
         self._worker = HFChatStreamWorker(
             model=self.view.current_model,
-            token=API_TOKEN,
+            token=self.API_TOKEN,
             messages=msgs_local,
             temperature=self.view.temperature,
             top_p=0.95,
@@ -411,6 +434,8 @@ class Controller(QWidget):
         # self.view.append_assistant_stream(f"\r\nA streaming error occurred! \r\n "
         #                              f"Exception type: {exc_type}, Exception Value: {exc_value}, traceback: {exc_tb}")
         #todo potentially add an assistant bubble with this streaming error
+
+    
 
 
 

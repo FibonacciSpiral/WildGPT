@@ -22,7 +22,11 @@ from PyQt5.QtCore import QObject, pyqtSignal, pyqtSlot, Qt
 
 
 # --- Logging setup -----------------------------------------------------------
-LOG_DIR = Path.cwd() / "logs"
+LOG_DIR = (
+    Path.home() / "Documents" / "WildGPT" / "logs"
+    if sys.platform == "linux"
+    else Path.cwd() / "logs"
+)
 LOG_FILE = LOG_DIR / "errors.log"
 
 

@@ -2,6 +2,7 @@ from pathlib import Path
 from dataclasses import dataclass
 from PyQt5.QtGui import QFont, QPalette, QGuiApplication, QColor
 from PyQt5.QtWidgets import QApplication
+from src.resources import resource_path
 
 
 # ---- Theming ----
@@ -129,6 +130,7 @@ class ThemeManager:
     @staticmethod
     def stylesheet(theme: Theme) -> str:
         icons = Path(__file__).resolve().with_name("icons").as_posix()
+        background = resource_path("Dependencies/bg.jpg").as_posix()
         return f"""
         QWidget {{ font-family: {theme.font_family}; font-size: {theme.font_size}px; }}
         QMainWindow {{ background: {theme.bg}; color: {theme.text}; }}
@@ -448,7 +450,7 @@ class ThemeManager:
         }}
 
         QWidget#central {{ 
-        border-image: url("./Dependencies/bg.jpg") 0 0 0 0 stretch stretch; 
+        border-image: url("{background}") 0 0 0 0 stretch stretch;
         }}
 
         QWidget#chatScroll {{ background: Transparent; }}       

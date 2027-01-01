@@ -15,11 +15,13 @@ import sys
 import threading
 import multiprocessing as mp
 from src.exception_handler import ExceptionHandler
+import os
 
 from PyQt5.QtWidgets import (
     QApplication
 )
 
+os.environ.setdefault("RESOURCE_NAME", "WildGPT")
 
 
 # --- GUI-thread bridge for showing the dialog ---------------------------------

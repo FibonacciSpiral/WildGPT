@@ -43,3 +43,17 @@ python main.py
 - Windows: use python instead of python3, and activate with .venv\Scripts\Activate.ps1 in PowerShell.
 - Debian/Ubuntu: if environment creation fails because venv or ensurepip is missing, run sudo apt install python3-venv, then retry.
 - Each time you open a new terminal, activate the environment before running the app.
+
+## 🛠️ Building
+
+From the repository root, with the virtual environment active and dependencies installed, run:
+
+```bash
+python3 build_wildgpt/build_wildgpt.py
+```
+
+PyInstaller builds for the operating system it runs on; build separately on Linux, Windows, and macOS. The Linux executable is written to `Build/dist/WildGPT`.
+
+On Windows, use `python` instead of `python3`.
+
+Keep in mind also that the .env file must be alongside the executable created. Your valid API token must be in there.

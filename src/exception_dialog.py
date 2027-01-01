@@ -4,6 +4,7 @@ from PyQt5.QtWidgets import (
     QApplication, QDialog, QDialogButtonBox, QLabel, QPlainTextEdit,
     QStyle, QHBoxLayout, QVBoxLayout, QSizePolicy
 )
+from src.resources import resource_path
 
 
 class ExceptionDialog(QDialog):
@@ -22,7 +23,7 @@ class ExceptionDialog(QDialog):
         # Make it clearly resizable
         self.setSizeGripEnabled(True)
         self.setMinimumSize(520, 360)
-        self.setWindowIcon(QIcon("wildAI.ico"))
+        self.setWindowIcon(QIcon(str(resource_path("Dependencies/wildAI.png"))))
         self.setWindowFlags(
             self.windowFlags()
             | Qt.WindowSystemMenuHint

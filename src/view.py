@@ -14,6 +14,7 @@ from PyQt5.QtWidgets import (
 from src.input_bar import ChatInputBar
 from src.scroll_area import ChatScrollArea
 from src.theme_manager import ThemeManager, Theme
+from src.resources import resource_path
 from src.top_bar import TopBar
 
 
@@ -32,7 +33,7 @@ class ChatWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("Wild GPT")
-        self.setWindowIcon(QIcon("./Dependencies/wildAI.png"))
+        self.setWindowIcon(QIcon(str(resource_path("Dependencies/wildAI.png"))))
         self._build_ui()
         self.set_theme(ThemeManager.DARK)
         self.current_model = "deepseek-ai/DeepSeek-V3-0324"
