@@ -54,6 +54,7 @@ Create a file named `.env` in the root of the repository with the following cont
 ```dotenv
 API_TOKEN=your_api_key_here
 ```
+Look at the root of the repository! I put a file named .env_example there so you can see how it needs to be. Copy that file, rename it to just .env. Then add your API key.
 
 Keep your API key private and do not commit your `.env` file to Git.
 
@@ -91,6 +92,8 @@ python main.py
 
 Remember to activate your virtual environment each time you open a new terminal before running WildGPT.
 
+I recommend using VSCode to launch. I included a launch configuration that makes it extra easy. Just make sure you install the Python extension recommended by microsoft. I did not need any other extension.
+
 ---
 
 ## 🛠️ Building
@@ -103,6 +106,6 @@ python build_wildgpt/build_wildgpt.py
 
 PyInstaller builds for the operating system it runs on. You must build separately on Windows, Linux, and macOS.
 
-On Linux, the resulting executable is written to `Build/dist/WildGPT`.
+The resulting executable is written to `Build/dist/WildGPT`.
 
 Make sure your `.env` file is placed alongside the generated executable and contains your valid Featherless AI API token.
