@@ -63,7 +63,7 @@ def build(
         args.append(f"--icon={icon}")
 
     # Only include resources that actually exist
-    # args += _datas_arg(dependencies_dir, "Dependencies")
+    args += _datas_arg(root / "src" / "icons", "src/icons")
 
     # Print for sanity, then run
     print("\nPyInstaller args:\n  " + " \\\n  ".join(args) + "\n")

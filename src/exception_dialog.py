@@ -1,12 +1,11 @@
-from PyQt5.QtCore import Qt
-from PyQt5.QtGui import QFont, QIcon
+from PyQt5.QtCore import QSize, Qt
+from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import (
     QApplication, QDialog, QDialogButtonBox, QLabel, QPlainTextEdit,
     QStyle, QHBoxLayout, QVBoxLayout, QSizePolicy
 )
 
 
-# todo add a standard style sheet for the exceptionDialog
 class ExceptionDialog(QDialog):
     def __init__(self, message: str, details: str, parent=None):
         super().__init__(parent)
@@ -42,7 +41,6 @@ class ExceptionDialog(QDialog):
 
         sub_lbl = QLabel("Close to continue using the app, or Quit to exit.")
         sub_lbl.setWordWrap(True)
-        sub_lbl.setStyleSheet("color: gray;")
 
         header_text = QVBoxLayout()
         header_text.addWidget(msg_lbl)
@@ -57,9 +55,6 @@ class ExceptionDialog(QDialog):
         details_edit = QPlainTextEdit(details or "")
         details_edit.setReadOnly(True)
         details_edit.setLineWrapMode(QPlainTextEdit.NoWrap)
-        mono = QFont("Courier New")
-        mono.setStyleHint(QFont.Monospace)
-        details_edit.setFont(mono)
 
         # --- Buttons ---
         buttons = QDialogButtonBox()
@@ -86,57 +81,14 @@ class ExceptionDialog(QDialog):
         # Default focus & button
         close_btn.setDefault(True)
 
-        # main.py ExceptionDialog.__init__
         self.setObjectName("ExceptionDialog")
         msg_lbl.setObjectName("message")
         sub_lbl.setObjectName("subtitle")
         icon_lbl.setObjectName("icon")
         details_edit.setObjectName("details")
 
-        # --- per-class stylesheet (scoped to this dialog subtree) ---
-        self.setStyleSheet("""
-               /* Root dialog */
-               QDialog#ExceptionDialog {
-                   background: palette(base);
-                   border: 1px solid palette(mid);
-                   border-radius: 12px;
-               }
-
-               /* Optional theme based on dynamic property */
-               QDialog#ExceptionDialog[severity="critical"] {
-                   border: 1px solid #d9534f;
-               }
-
-               /* Header */
-               QLabel#message {
-                   font-weight: 600;
-                   font-size: 14pt;
-               }
-               QLabel#subtitle {
-                   color: palette(mid);
-                   margin-top: 2px;
-               }
-               QLabel#icon {
-                   margin-right: 12px;
-               }
-
-               /* Details area */
-               QPlainTextEdit#details {
-                   background: palette(alternate-base);
-                   border: 1px solid palette(mid);
-                   border-radius: 8px;
-                   padding: 6px;
-               }
-
-               /* Buttons */
-               QDialogButtonBox QPushButton {
-                   padding: 6px 12px;
-                   border-radius: 8px;
-               }
-               QDialogButtonBox QPushButton:default {
-                   font-weight: 600;
-               }
-               """)
+    def sizeHint(self) -> QSize:
+        return super().sizeHint().expandedTo(QSize(900, 600))
 
     @property
     def choice(self) -> str:

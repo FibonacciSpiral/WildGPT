@@ -106,8 +106,10 @@ class ChatWindow(QMainWindow):
     def set_theme(self, theme: Theme) -> None:
         """Public API to switch theme at runtime."""
         if theme is not None:
-            ThemeManager.apply_palette(QApplication.instance(), theme)  # type: ignore[arg-type]
-            self.setStyleSheet(ThemeManager.stylesheet(theme))
+            app = QApplication.instance()
+            assert isinstance(app, QApplication)
+            ThemeManager.apply_palette(app, theme)
+            app.setStyleSheet(ThemeManager.stylesheet(theme))
 
     def on_clear_clicked(self) -> None:
         self.chat_stack.clear_messages()
