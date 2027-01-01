@@ -1,7 +1,7 @@
 # Application dependencies
-PyQt5
-huggingface-hub
-markdown-it-py
+PyQt5==5.15.13
+openai==3.77.0
+markdown-it-py==4.4.0
 
-# Packaging dependency (used by build_wildgpt/build_wildgpt.py)
-pyinstaller
+# Packaging dependency
+pyinstaller==6.22.3
