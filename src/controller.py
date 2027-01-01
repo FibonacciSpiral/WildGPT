@@ -16,7 +16,7 @@ from src.stream_worker import HFChatStreamWorker
 from src.decision_dialog import DecisionDialog
 from src.view import ChatWindow
 
-HF_TOKEN = os.environ.get("HF_TOKEN")  # optional if you've run `hf auth login`
+API_TOKEN = os.environ.get("API_TOKEN")  # optional if you've run `hf auth login`
 
 class Controller(QWidget):
     def __init__(self):
@@ -347,7 +347,7 @@ class Controller(QWidget):
         # create worker with current history
         self._worker = HFChatStreamWorker(
             model=self.view.current_model,
-            token=HF_TOKEN,
+            token=API_TOKEN,
             messages=msgs_local,
             temperature=self.view.temperature,
             top_p=0.95,

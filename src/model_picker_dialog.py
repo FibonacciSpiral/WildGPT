@@ -1,7 +1,6 @@
-"""Search hosted model catalogs in a standalone PyQt5 dialog."""
+"""Search the Featherless model catalog in a standalone PyQt5 dialog."""
 from __future__ import annotations
 
-import hashlib
 import json
 import math
 import re
@@ -13,29 +12,20 @@ from typing import Optional
 
 from PyQt5.QtCore import Qt, QTimer
 from PyQt5.QtWidgets import (
-    QAbstractButton, QAbstractItemView, QCheckBox, QComboBox, QDialog, QDialogButtonBox,
+    QAbstractButton, QAbstractItemView, QCheckBox, QDialog, QDialogButtonBox,
     QGridLayout, QHeaderView, QLabel, QLineEdit, QPushButton, QSpinBox,
     QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
 
 @dataclass(frozen=True)
-class Provider:
-    id: str
-    name: str
-    context: Optional[int]
-    input_price: Optional[float]
-    output_price: Optional[float]
-    tools: bool
-
-
-@dataclass(frozen=True)
 class ChatModel:
     id: str
-    providers: tuple[Provider, ...]
+    context: Optional[int]
+    tools: bool
     vision: bool
     reasoning: bool
-    fields: Optional[dict[str, object]] = None
+    fields: dict[str, object]
 
 
 def _flatten_fields(record, prefix=""):
@@ -81,58 +71,6 @@ def _number(value) -> Optional[float]:
     return result if math.isfinite(result) and result >= 0 else None
 
 
-def _parse_catalog(payload: dict) -> list[ChatModel]:
-    """Validate the documented router response; tolerate missing metadata."""
-    if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
-        raise ValueError("Unexpected model catalog response.")
-
-    models = {}
-    for entry in payload["data"]:
-        if not isinstance(entry, dict):
-            continue
-        model_id = entry.get("id")
-        if not isinstance(model_id, str) or not model_id.strip():
-            continue
-        architecture = entry.get("architecture")
-        architecture = architecture if isinstance(architecture, dict) else {}
-        outputs = architecture.get("output_modalities")
-        if isinstance(outputs, list) and outputs and "text" not in outputs:
-            continue
-        inputs = architecture.get("input_modalities")
-        vision = isinstance(inputs, list) and "image" in inputs
-        reasoning = isinstance(entry.get("reasoning"), dict) and bool(entry["reasoning"])
-
-        providers = []
-        raw_providers = entry.get("providers")
-        if isinstance(raw_providers, list):
-            for item in raw_providers:
-                if not isinstance(item, dict):
-                    continue
-                if item.get("status") not in (None, "live"):
-                    continue
-                provider_id = item.get("provider")
-                if not isinstance(provider_id, str) or not provider_id:
-                    continue
-                pricing = item.get("pricing")
-                pricing = pricing if isinstance(pricing, dict) else {}
-                context = _number(item.get("context_length"))
-                providers.append(Provider(
-                    id=provider_id,
-                    name=str(item.get("provider_name") or provider_id),
-                    context=int(context) if context is not None else None,
-                    input_price=_number(pricing.get("input")),
-                    output_price=_number(pricing.get("output")),
-                    tools=item.get("supports_tools") is True,
-                ))
-            # Don't advertise models whose reported providers are all unavailable.
-            if raw_providers and not providers:
-                continue
-
-        models[model_id] = ChatModel(model_id, tuple(providers), vision, reasoning)
-
-    return sorted(models.values(), key=lambda model: model.id.casefold())
-
-
 _SIZE_COLUMN = "Est. parameters (B)"
 
 
@@ -173,28 +111,17 @@ def _parse_featherless_catalog(payload: dict) -> list[ChatModel]:
         features = entry.get("features")
         features = features if isinstance(features, dict) else {}
 
-        pricing = entry.get("pricing")
-        pricing = pricing if isinstance(pricing, dict) else {}
-
         context = _number(entry.get("context_length"))
         vision = features.get("image_input") is True
         reasoning = features.get("reasoning") is True
-
-        provider = Provider(
-            id="featherless-ai",
-            name="Featherless AI",
-            context=int(context) if context is not None else None,
-            input_price=_number(pricing.get("input")),
-            output_price=_number(pricing.get("output")),
-            tools=features.get("tool_use") is True,
-        )
 
         fields = dict(_flatten_fields(entry))
         if "model_class" in fields:
             fields[_SIZE_COLUMN] = _parameter_billions(fields["model_class"])
         models[model_id] = ChatModel(
             model_id,
-            (provider,),
+            int(context) if context is not None else None,
+            features.get("tool_use") is True,
             vision,
             reasoning,
             fields,
@@ -215,71 +142,24 @@ def _search_pattern(query: str, case_sensitive: bool, whole_word: bool,
     return re.compile(pattern, 0 if case_sensitive else re.IGNORECASE)
 
 
-def _max_context(providers: tuple[Provider, ...]) -> Optional[int]:
-    return max((p.context for p in providers if p.context is not None), default=None)
-
-
-def _min_price(providers: tuple[Provider, ...], field: str) -> Optional[float]:
-    return min((getattr(p, field) for p in providers if getattr(p, field) is not None),
-               default=None)
-
-
-_SUMMARY_FORMATS = {
-    "Model ID": "{}", "Providers": "{}", "Max context": "{:,}",
-    "Min input $/1M": "${:.6g}", "Min output $/1M": "${:.6g}",
-}
-
-
-class _ModelTable(QTableWidget):
-    summary = False
-
-    def resizeEvent(self, event):
-        super().resizeEvent(event)
-        # Share extra viewport space without locking either divider in Stretch mode.
-        if self.summary and event.size().width() != event.oldSize().width():
-            self.fit_summary()
-
-    def fit_summary(self):
-        if self.columnCount() < 2:
-            return
-        available = self.viewport().width() - sum(self.columnWidth(i) for i in range(2, self.columnCount()))
-        width = self.columnWidth(0) + self.columnWidth(1)
-        if width:
-            model_width = max(240, round(available * self.columnWidth(0) / width))
-            self.setColumnWidth(0, model_width)
-            self.setColumnWidth(1, max(150, available - model_width))
-
-
 class ModelPickerDialog(QDialog):
     """
     Usage:
-        dialog = ModelPickerDialog(self, token=HF_TOKEN, current_model=model_id)
+        dialog = ModelPickerDialog(self, current_model=model_id)
         if dialog.exec_() == QDialog.Accepted:
             model_id = dialog.get_selected()
 
-    token is optional; the public catalog can be retrieved without a CLI login.
-    The return value is the original model ID, never a display name or a provider
-    suffix. Provider filters describe availability, not your inference routing.
     """
 
-    CATALOGS = {
-        "Hugging Face": ("https://router.huggingface.co/v1/models", _parse_catalog),
-        # Without explicit status, Featherless counts undeployed models in total.
-        # Fetch one active snapshot: deployments can change between pages.
-        "Featherless AI": (
-            "https://api.featherless.ai/v1/models?all=true&status=active",
-            _parse_featherless_catalog,
-        ),
-    }
+    # Fetch active deployments in one snapshot to avoid changes between pages.
+    CATALOG_URL = "https://api.featherless.ai/v1/models?all=true&status=active"
     CACHE_SECONDS = 60 * 60
-    # Separate authenticated and public catalogs; never store raw tokens here.
-    _cache: dict[str, tuple[float, list[ChatModel], Optional[int]]] = {}
+    _cache: Optional[tuple[float, list[ChatModel], Optional[int]]] = None
 
     def __init__(
         self,
         parent: Optional[QWidget] = None,
         *,
-        token: Optional[str] = None,
         current_model: Optional[str] = None,
     ):
         super().__init__(parent)
@@ -295,8 +175,6 @@ class ModelPickerDialog(QDialog):
         self.resize(960, 600)
         self.setMinimumSize(700, 420)
 
-        self._token = token
-        self._hf_key = hashlib.sha256(token.encode()).hexdigest() if token else "public"
         self._current_model = current_model
         self._selected_model: Optional[str] = None
         self._models: list[ChatModel] = []
@@ -310,20 +188,9 @@ class ModelPickerDialog(QDialog):
         self._poll.timeout.connect(self._check_download)
 
         self._build_ui()
-        self._change_catalog()
         self.search_edit.setFocus()
 
-    def _change_catalog(self) -> None:
-        if self._download is not None:
-            self._download.cancel()
-            self._download = None
-        self._poll.stop()
-        self.refresh_btn.setEnabled(True)
-        self._load_error = ""
-        source = self.catalog_combo.currentText()
-        key = self._hf_key if source == "Hugging Face" else "public"
-        self._cache_key = f"{source}:{key}"
-        cached = self._cache.get(self._cache_key)
+        cached = self._cache
         self._reported_total = cached[2] if cached else None
         self._set_models(cached[1] if cached else [])
         if cached is None or time.monotonic() - cached[0] >= self.CACHE_SECONDS:
@@ -355,20 +222,12 @@ class ModelPickerDialog(QDialog):
         filters.addWidget(self.whole_word, 1, 2)
         filters.addWidget(self.wildcards, 1, 3)
 
-        self.provider_combo = QComboBox(self)
-        self.provider_combo.addItem("All providers", None)
         self.context_spin = QSpinBox(self)
         self.context_spin.setRange(0, 2_147_483_647)
         self.context_spin.setSingleStep(8192)
         self.context_spin.setSpecialValueText("Any")
-        self.catalog_combo = QComboBox(self)
-        self.catalog_combo.addItems(self.CATALOGS.keys())
-        filters.addWidget(QLabel("Provider:", self), 2, 0)
-        filters.addWidget(self.provider_combo, 2, 1, 1, 2)
-        filters.addWidget(QLabel("Min. context:", self), 2, 3)
-        filters.addWidget(self.context_spin, 2, 4)
-        filters.addWidget(QLabel("Catalog:", self), 2, 5, alignment=Qt.AlignRight)
-        filters.addWidget(self.catalog_combo, 2, 6)
+        filters.addWidget(QLabel("Min. context:", self), 2, 0)
+        filters.addWidget(self.context_spin, 2, 1, 1, 2)
 
         self.vision_check = QCheckBox("Vision", self)
         self.reasoning_check = QCheckBox("Reasoning", self)
@@ -386,7 +245,7 @@ class ModelPickerDialog(QDialog):
         layout.addWidget(self.status_label)
 
         self._columns = []
-        self.table = _ModelTable(0, 0, self)
+        self.table = QTableWidget(0, 0, self)
         self.table.setObjectName("modelTable")
         # Qt can cache child styles before the table has its selector name.
         for widget in (self.table.horizontalHeader(), self.table.verticalHeader(),
@@ -432,8 +291,6 @@ class ModelPickerDialog(QDialog):
         for check in (self.match_case, self.whole_word, self.wildcards,
                       self.vision_check, self.reasoning_check, self.tools_check):
             check.toggled.connect(self._apply_filters)
-        self.provider_combo.currentIndexChanged.connect(self._apply_filters)
-        self.catalog_combo.currentIndexChanged.connect(self._change_catalog)
         self.context_spin.valueChanged.connect(self._apply_filters)
         self.table.itemSelectionChanged.connect(self._update_selection)
         self.table.cellDoubleClicked.connect(lambda _row, _column: self.accept())
@@ -441,14 +298,12 @@ class ModelPickerDialog(QDialog):
         self.buttons.rejected.connect(self.reject)
 
     @classmethod
-    def _download_catalog(cls, source, token):
-        url, parse = cls.CATALOGS[source]
+    def _download_catalog(cls):
+        url = cls.CATALOG_URL
         headers = {"Accept": "application/json"}
-        if source == "Hugging Face" and token:
-            headers["Authorization"] = "Bearer " + token
         with urlopen(Request(url, headers=headers), timeout=20) as response:
             payload = json.load(response)
-        models = parse(payload)
+        models = _parse_featherless_catalog(payload)
         total = _number(payload.get("total"))
         return models, int(total) if total is not None else None
 
@@ -462,7 +317,7 @@ class ModelPickerDialog(QDialog):
         try:
             models, self._reported_total = future.result()
             if self._reported_total is None or len(models) >= self._reported_total:
-                self._cache[self._cache_key] = (time.monotonic(), models, self._reported_total)
+                type(self)._cache = (time.monotonic(), models, self._reported_total)
             self._set_models(models)
         except Exception as error:
             self._load_error = f"Catalog refresh failed: {error}"
@@ -471,26 +326,20 @@ class ModelPickerDialog(QDialog):
     def refresh_catalog(self) -> None:
         if self._download is not None:
             return
-        source = self.catalog_combo.currentText()
-        token = self._token if source == "Hugging Face" else None
         self._load_error = ""
         self.refresh_btn.setEnabled(False)
-        self._download = self._executor.submit(self._download_catalog, source, token)
+        self._download = self._executor.submit(self._download_catalog)
         self._poll.start()
-        self.status_label.setText(f"Loading model catalog from {source}…")
+        self.status_label.setText("Loading model catalog from Featherless AI…")
 
     def _configure_columns(self):
-        summary = self.catalog_combo.currentText() == "Hugging Face"
-        if summary:
-            formats = _SUMMARY_FORMATS
-        else:
-            # Discover optional fields across the entire catalog, not just filtered rows.
-            formats = {"id": "{}"}
-            for model in self._models:
-                for key in model.fields or {}:
-                    formats.setdefault(key, "{}")
-                    if key == "model_class":
-                        formats[_SIZE_COLUMN] = "{:g}"
+        # Discover optional fields across the entire catalog, not just filtered rows.
+        formats = {"id": "{}"}
+        for model in self._models:
+            for key in model.fields:
+                formats.setdefault(key, "{}")
+                if key == "model_class":
+                    formats[_SIZE_COLUMN] = "{:g}"
 
         columns = list(formats)
         if columns == self._columns:
@@ -500,25 +349,18 @@ class ModelPickerDialog(QDialog):
         self._sort_column = 0
         self._descending = False
         table = self.table
-        table.summary = summary
         table.setRowCount(0)
         table.setColumnCount(len(columns))
         table.setHorizontalHeaderLabels(columns)
         # Header size is only available once the catalog has supplied columns.
         table.verticalHeader().setFixedWidth(table.horizontalHeader().sizeHint().height())
-        table.setColumnWidth(0, 300 if summary else 400)
+        table.setColumnWidth(0, 400)
         for column in range(1, len(columns)):
             table.resizeColumnToContents(column)
             table.setColumnWidth(column, max(120, table.columnWidth(column) + 20))
-        if summary:
-            table.setColumnWidth(1, 170)
-            table.fit_summary()
         table.horizontalScrollBar().setValue(0)
         self.note.setText(
-            "Prices are USD per million tokens. Context and price summaries may come "
-            "from different matching providers. Filters do not change chat routing."
-            if summary else
-            "Featherless fields are shown as returned. Chat still uses Hugging Face. "
+            "Featherless fields are shown as returned. "
             "Not all listed models support chat."
         )
 
@@ -526,18 +368,6 @@ class ModelPickerDialog(QDialog):
         previous = self._highlighted_model()
         self._models = models
         self._configure_columns()
-        current_provider = self.provider_combo.currentData()
-        providers = {p.id: p.name for model in models for p in model.providers}
-        self.provider_combo.blockSignals(True)
-        try:
-            self.provider_combo.clear()
-            self.provider_combo.addItem("All providers", None)
-            for provider_id, name in sorted(providers.items(), key=lambda item: item[1].casefold()):
-                self.provider_combo.addItem(name, provider_id)
-            index = self.provider_combo.findData(current_provider)
-            self.provider_combo.setCurrentIndex(max(0, index))
-        finally:
-            self.provider_combo.blockSignals(False)
         self._apply_filters(previous=previous)
 
     def _reset_filters(self) -> None:
@@ -545,7 +375,6 @@ class ModelPickerDialog(QDialog):
         self.match_case.setChecked(False)
         self.whole_word.setChecked(False)
         self.wildcards.setChecked(True)
-        self.provider_combo.setCurrentIndex(0)
         self.context_spin.setValue(0)
         self.vision_check.setChecked(False)
         self.reasoning_check.setChecked(False)
@@ -575,7 +404,6 @@ class ModelPickerDialog(QDialog):
             self.wildcards.isChecked(),
         )
 
-        provider_id = self.provider_combo.currentData()
         min_context = self.context_spin.value()
         matches = []
 
@@ -587,31 +415,11 @@ class ModelPickerDialog(QDialog):
             if self.reasoning_check.isChecked() and not model.reasoning:
                 continue
 
-            providers = tuple(
-                p for p in model.providers
-                if (provider_id is None or p.id == provider_id)
-                and (not min_context or (
-                    p.context is not None and p.context >= min_context
-                ))
-                and (not self.tools_check.isChecked() or p.tools)
-            )
-
-            if (provider_id is not None
-                or min_context
-                or self.tools_check.isChecked()) and not providers:
+            if min_context and (model.context is None or model.context < min_context):
                 continue
-
-            if model.fields is not None:
-                matches.append(tuple(model.fields.get(key) for key in self._columns))
+            if self.tools_check.isChecked() and not model.tools:
                 continue
-
-            matches.append((
-                model.id,
-                ", ".join(p.name for p in providers) or None,
-                _max_context(providers),
-                _min_price(providers, "input_price"),
-                _min_price(providers, "output_price"),
-            ))
+            matches.append(tuple(model.fields.get(key) for key in self._columns))
 
         column = self._sort_column
         header = self.table.horizontalHeader()
@@ -627,8 +435,7 @@ class ModelPickerDialog(QDialog):
         matches = known + [row for row in matches if row[column] is None]
         self._fill_table(matches, previous)
 
-        label = "active models" if self.catalog_combo.currentText() == "Featherless AI" else "models"
-        count = f"{len(matches):,} of {len(self._models):,} {label}"
+        count = f"{len(matches):,} of {len(self._models):,} active models"
 
         if self._download is not None:
             count += "  •  Refreshing catalog…"

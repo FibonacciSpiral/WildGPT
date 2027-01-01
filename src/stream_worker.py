@@ -3,21 +3,26 @@ import sys
 from typing import List, Dict, Optional
 
 from PyQt5.QtCore import QObject, pyqtSignal
-from huggingface_hub import InferenceClient
+from openai import OpenAI
 from queue import Empty
 
 
 def talk_to_assistant(token, timeout, model, messages, temperature, top_p, max_tokens, result_queue):
     try:
-        client = InferenceClient(token=token, timeout=timeout) # you can specify your provider here, for example: featherless-ai
+        client = OpenAI(
+            api_key=token,
+            base_url="https://api.featherless.ai/v1",
+            timeout=timeout,
+            max_retries=0,
+        )
 
-        _STOP_SEQS = (
+        _STOP_SEQS = [
             "<|im_end|>",
             "<|eot_id|>",
             "<|end_of_text|>",
             "<|im_start|>user",
             "<|im_start|>assistant",
-        )
+        ]
 
         stream = client.chat.completions.create(
             model=model,
@@ -40,7 +45,7 @@ def talk_to_assistant(token, timeout, model, messages, temperature, top_p, max_t
         result_queue.put(("done", None))
 
     except Exception as e:
-        result_queue.put(("error", e))
+        result_queue.put(("error", RuntimeError(str(e))))
         result_queue.put(("done", None))
 
 

@@ -14,7 +14,7 @@ class CatalogRequestTests(TestCase):
         payload = {"data": entries, "total": len(entries)}
         open_url.return_value = BytesIO(json.dumps(payload).encode())
 
-        models, total = ModelPickerDialog._download_catalog("Featherless AI", "hf_test")
+        models, total = ModelPickerDialog._download_catalog()
 
         open_url.assert_called_once()
         request = open_url.call_args.args[0]
@@ -25,22 +25,11 @@ class CatalogRequestTests(TestCase):
         self.assertEqual(total, len(entries))
         self.assertEqual({m.id for m in models}, {entry["id"] for entry in entries})
 
-    @patch("src.model_picker_dialog.urlopen")
-    def test_hugging_face_keeps_its_own_auth_and_response_format(self, open_url):
-        open_url.return_value = BytesIO(b'{"data":[{"id":"org/model"}]}')
-        models, total = ModelPickerDialog._download_catalog("Hugging Face", "hf_test")
-
-        request = open_url.call_args.args[0]
-        self.assertEqual(request.full_url, "https://router.huggingface.co/v1/models")
-        self.assertEqual(request.get_header("Authorization"), "Bearer hf_test")
-        self.assertEqual([m.id for m in models], ["org/model"])
-        self.assertIsNone(total)
-
 
 class CatalogTableTests(TestCase):
     @patch.object(ModelPickerDialog, "refresh_catalog")
-    @patch.object(ModelPickerDialog, "_cache", {})
-    def test_dynamic_fields_sort_filter_and_switch(self, _refresh):
+    @patch.object(ModelPickerDialog, "_cache", None)
+    def test_dynamic_fields_sort_filter(self, _refresh):
         import os
         os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
         from PyQt5.QtWidgets import QApplication
@@ -49,7 +38,8 @@ class CatalogTableTests(TestCase):
         self.app = QApplication.instance() or QApplication([])
         dialog = ModelPickerDialog()
         self.addCleanup(dialog.reject)
-        dialog.catalog_combo.setCurrentText("Featherless AI")
+        _refresh.assert_called_once_with()
+        self.assertFalse(hasattr(dialog, "catalog_combo"))
         dialog._set_models(_parse_featherless_catalog({"data": [
             {"id": "a", "nested": {"cost": "10"}},
             {"id": "b", "nested": {"cost": "2"}, "extra": ["x", "y"]},
@@ -81,5 +71,3 @@ class CatalogTableTests(TestCase):
         for expected in (["0.27", "10.7", "35", "1600", "—"], ["1600", "35", "10.7", "0.27", "—"]):
             header.sectionClicked.emit(2)
             self.assertEqual([table.item(i, 2).text() for i in range(5)], expected)
-        dialog.catalog_combo.setCurrentText("Hugging Face")
-        self.assertEqual(table.horizontalHeaderItem(0).text(), "Model ID")

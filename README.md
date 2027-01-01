@@ -1,14 +1,16 @@
 # 🐾 WildGPT
 
-WildGPT is a desktop chat interface for talking to open large language models, specifically models on [Hugging Face](https://huggingface.co/).  
+WildGPT is a desktop chat interface for talking to open large language models, specifically models on Featherless AI. 
 It’s written in **Python** with **PyQt5**, built for speed, practicality, and aesthetic.
 
 Unlike ChatGPT, WildGPT doesn't have strict guardrails. It does depend on which model you select, but the guardrails are far less than on OpenAI, allowing adults a more free experience.
 
+Use the model picker to pick the perfect agent. If you want uncensored models, search for uncensored or abliterated in the model name.
+
 ---
 
 ## ✨ What Makes It Cool
--  Select from an array of Hugging Face LLMs straight from the app.  
+-  Select from an array of open LLMs straight from the app.  
 -  Create personalities to define how your AI should behave — poetic, sarcastic, stoic, flirty, teacherly, whatever you like.  
 -  Scrollable, fluid chat bubbles that resize to the text.  
 -  No frozen windows, no weird lag — the app handles background requests gracefully.  
@@ -25,14 +27,19 @@ The layout is fully dynamic — it feels natural, not boxed-in.
 ---
 
 ## ⚙️ How to Run It
-You’ll need **Python 3.10+** and at a minimum 1 Hugging Face API key. This repo is hooked up to talk to featherless AI LLMs. I paid for access to an API key from Featherless AI, but I use huggingface API to speak to featherless AI as an inference provider. In order to get setup, you can create a .env file at the root of the repo. Specify the variable HF_TOKEN. Alternatively, you can login to huggingface using hf auth login. I had to make an account on huggingface, get a token from them (its free), and configure my settings to use my featherless ai token (look under provider settings). Please reference the API documentation if you intend to run this repo using python. A more user friendly version is coming but will take time to develop!
-
-If you don't care about featherless AI, then you can make some simple changes to the code to speak to any huggingface model. Check the stream_worker.py file. If you do that, setup is a bit simpler, just provide the free huggingface token. Just be aware that they only give you a tiny bit of free usage. It is fun just to try out.
+You’ll need **Python 3.10+** and at a minimum 1 featherless API key. Its pretty easy to get! Just go on there and pick a plan. I recommend the pay as you go plan. Give it 5 dollars so you can try out WildGPT. Create a .env file at the root of the repo. Specify the variable API_TOKEN and assign your key to that. 
 
 Setup your repo like this:
 
 ```bash
 git clone https://github.com/FibonacciSpiral/WildGPT.git
 cd WildGPT
-pip install -r requirements.txt
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
 python main.py
+
+```
+- Windows: use python instead of python3, and activate with .venv\Scripts\Activate.ps1 in PowerShell.
+- Debian/Ubuntu: if environment creation fails because venv or ensurepip is missing, run sudo apt install python3-venv, then retry.
+- Each time you open a new terminal, activate the environment before running the app.
